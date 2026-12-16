@@ -1,4 +1,4 @@
-image: ghcr.io/paulgallon/familiar-docker:latest
+image: ghcr.io/paulgallon/familiar:latest
 imagePullSecrets: []
 storageClassName: ""
 dataSize: 5Gi

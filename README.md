@@ -1,6 +1,6 @@
 <img src="assets/icon.svg" width="64" height="64" alt="">
 
-# familiar-docker
+# familiar-container
 
 An unofficial Linux amd64 image of [Familiar](https://github.com/AidanZealley/familiar).
 
@@ -12,7 +12,7 @@ Use a trusted machine and avoid sharing its Docker network with untrusted contai
 ```sh
 docker run -d --name familiar --restart unless-stopped \
   -p 127.0.0.1:4317:4317 -v familiar-data:/data \
-  ghcr.io/paulgallon/familiar-docker:latest
+  ghcr.io/paulgallon/familiar:latest
 ```
 
 Open http://127.0.0.1:4317 and connect your provider. Private packages require

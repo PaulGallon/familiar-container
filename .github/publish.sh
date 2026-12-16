@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
-image="ghcr.io/${GITHUB_REPOSITORY,,}"
+image="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/familiar"
 upstream=AidanZealley/familiar
 latest=$(gh api "repos/$upstream/releases/latest" --jq .id)
 # Include every release since this packaging repository was created.
