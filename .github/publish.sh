@@ -13,10 +13,19 @@ gh api --paginate "repos/$upstream/releases?per_page=100" |
       ($asset.digest // "-")] | @tsv' > "$RUNNER_TEMP/releases"
 test -s "$RUNNER_TEMP/releases"
 
+smoke_test() (
+  platform=$1
+  docker run --rm --platform "$platform" "$image:test" docker --version
+  cid=$(docker run -d --platform "$platform" -p 127.0.0.1::4317 "$image:test")
+  trap 'docker logs "$cid"; docker rm -f "$cid"' EXIT
+  curl -fsS --retry 45 --retry-delay 1 --retry-all-errors \
+    "http://$(docker port "$cid" 4317)" -o /dev/null
+)
+
 publish() (
   set -e
   [[ $tag =~ ^v[0-9][a-zA-Z0-9_.-]{0,126}$ ]] || exit 1
-  marker="release-$id"
+  marker="release-$id-multiarch"
   if [[ $id == "$latest" ]]; then
     marker="stable-$id-$GITHUB_SHA"
   fi
@@ -30,22 +39,29 @@ publish() (
   [[ $digest =~ ^sha256:[0-9a-f]{64}$ ]] || exit 1
   curl -fsSL --retry 3 "$url" -o familiar.tgz
   echo "${digest#sha256:}  familiar.tgz" | sha256sum -c -
-  docker build --pull --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
-    --label "org.opencontainers.image.version=$tag" \
-    --label "org.opencontainers.image.revision=$GITHUB_SHA" -t "$image:$tag" .
-  docker run --rm "$image:$tag" docker --version
-  cid=$(docker run -d -p 127.0.0.1::4317 "$image:$tag")
-  trap 'docker logs "$cid"; docker rm -f "$cid"' EXIT
-  curl -fsS --retry 15 --retry-connrefused --retry-delay 1 --retry-all-errors \
-    "http://$(docker port "$cid" 4317)" -o /dev/null
-  docker push "$image:$tag"
+  platforms=(linux/amd64 linux/arm64)
+  labels=(
+    --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+    --label "org.opencontainers.image.version=$tag"
+    --label "org.opencontainers.image.revision=$GITHUB_SHA"
+  )
+  for platform in "${platforms[@]}"; do
+    docker buildx build --platform "$platform" "${labels[@]}" --load -t "$image:test" .
+    smoke_test "$platform"
+  done
+
+  # Reuse the builder's cached layers to publish one index for both platforms.
+  tags=(-t "$image:$tag")
   if [[ $id == "$latest" ]]; then
-    docker tag "$image:$tag" "$image:latest"
-    docker push "$image:latest"
+    tags+=(-t "$image:latest")
   fi
+  docker buildx build --platform "$(IFS=,; echo "${platforms[*]}")" \
+    "${labels[@]}" "${tags[@]}" --push .
+  docker buildx imagetools inspect "$image:$tag" --raw |
+    jq -e '[.manifests[].platform | select(.os == "linux") | .architecture]
+      | contains(["amd64", "arm64"])'
   # Write the completion marker last so interrupted publishes retry.
-  docker tag "$image:$tag" "$image:$marker"
-  docker push "$image:$marker"
+  docker buildx imagetools create -t "$image:$marker" "$image:$tag"
 )
 
 failed=0

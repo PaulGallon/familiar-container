@@ -2,7 +2,7 @@
 
 # familiar-container
 
-An unofficial Linux amd64 image of [Familiar](https://github.com/AidanZealley/familiar).
+An unofficial Linux image of [Familiar](https://github.com/AidanZealley/familiar) for AMD64 and ARM64.
 
 **Keep Familiar private.** Anyone who can reach it can control the assistant and its tools.
 Use a trusted machine and avoid sharing its Docker network with untrusted containers.
@@ -44,7 +44,7 @@ to override the Compose image.
 
 ## Kubernetes
 
-Use Helm 3 and Kubernetes 1.29+ with Linux amd64 nodes and a default storage
+Use Helm 3 and Kubernetes 1.29+ with Linux AMD64 or ARM64 nodes and a default storage
 class, or set `storageClassName`. For private images, create a registry
 secret in the target namespace and add `--set 'imagePullSecrets[0].name=ghcr'`.
 Choose one installation command.
@@ -89,8 +89,9 @@ The current stable release also gets `latest` and is rebuilt on every push
 to `main` or manual run. Version tags can therefore change. Pin an image
 digest for reproducible deployments.
 
-The workflow verifies the archive against GitHub's SHA-256 digest, builds
-the image and checks the web UI before pushing with the built-in GitHub
-token. Keep the `release-*` and `stable-*` tags for tracking successful
+The workflow verifies the archive against GitHub's SHA-256 digest, builds both images
+and tests the Docker CLI and web UI on both architectures (ARM64 via QEMU),
+then publishes a single multi-platform image. Docker selects the matching
+architecture automatically. Keep the `release-*` and `stable-*` tags for tracking successful
 publishes. Failed builds retry on the next poll. Check the Actions tab
 for failures if upstream changes its archive format or Node requirements.
