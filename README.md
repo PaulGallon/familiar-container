@@ -44,22 +44,29 @@ to override the Compose image.
 
 ## Kubernetes
 
-Use Helm 3 and Kubernetes 1.29+ with Linux AMD64 or ARM64 nodes and a default storage
+Use Helm 3.8+ and Kubernetes 1.29+ with Linux AMD64 or ARM64 nodes and a default storage
 class, or set `storageClassName`. For private images, create a registry
 secret in the target namespace and add `--set 'imagePullSecrets[0].name=ghcr'`.
-Choose one installation command.
+Choose one installation command. For a local checkout, replace the OCI
+reference and version flag with `./charts/familiar`.
 
 ```sh
 # Without Computers
-helm upgrade --install familiar ./charts/familiar
+helm upgrade --install familiar oci://ghcr.io/paulgallon/charts/familiar --version 0.2.0
 
 # Rootless Docker sidecar (needs native sidecars and privileged Pods)
-helm upgrade --install familiar ./charts/familiar --set docker.mode=dind
+helm upgrade --install familiar oci://ghcr.io/paulgallon/charts/familiar --version 0.2.0 --set docker.mode=dind
 
 # Dedicated external Docker engine with mutual TLS
 kubectl create secret generic familiar-client --from-file=ca.pem --from-file=cert.pem --from-file=key.pem
-helm upgrade --install familiar ./charts/familiar --set docker.mode=external \
+helm upgrade --install familiar oci://ghcr.io/paulgallon/charts/familiar --version 0.2.0 --set docker.mode=external \
   --set docker.host=tcp://engine.example.com:2376 --set docker.tlsSecret=familiar-client
+```
+
+You can also install the public GitHub release archive without a registry login.
+
+```sh
+helm upgrade --install familiar https://github.com/PaulGallon/familiar-container/releases/download/chart-0.2.0/familiar-0.2.0.tgz
 ```
 
 Client certificates grant control over the external engine. Its server
@@ -82,6 +89,12 @@ engine's resource limits. To refresh a mutable image tag without changing
 the chart, run `kubectl rollout restart deployment/familiar`.
 
 ## Publishing
+
+Chart releases are versioned independently of Familiar. Bump `version` in
+`charts/familiar/Chart.yaml` alongside chart changes and update the examples
+above. On pushes to `main`, the chart workflow publishes changed charts to
+GHCR and GitHub Releases. The workflow rejects changes to published versions.
+
 
 GitHub Actions checks upstream every 30 minutes for releases and prereleases
 published since this repository was created. Each gets its upstream tag.

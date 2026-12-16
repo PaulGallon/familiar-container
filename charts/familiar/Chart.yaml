@@ -3,3 +3,6 @@ name: familiar
 description: Single-user Familiar with optional Docker Computers
 version: 0.2.0
 kubeVersion: ">=1.29.0-0"
+annotations:
+  org.opencontainers.image.source: https://github.com/PaulGallon/familiar-container
+  org.opencontainers.image.licenses: MIT

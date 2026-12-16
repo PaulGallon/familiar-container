@@ -1,0 +1,29 @@
+name: Publish Helm chart
+on:
+  push:
+    branches: [main]
+    paths:
+      - charts/familiar/**
+      - .github/workflows/chart.yml
+      - .github/publish-chart.sh
+      - LICENSE
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  packages: write
+
+concurrency: familiar-chart
+
+jobs:
+  chart:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - run: bash .github/check-deployments.sh
+      - run: bash .github/publish-chart.sh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
