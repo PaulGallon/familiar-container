@@ -95,3 +95,8 @@ then publishes a single multi-platform image. Docker selects the matching
 architecture automatically. Keep the `release-*` and `stable-*` tags for tracking successful
 publishes. Failed builds retry on the next poll. Check the Actions tab
 for failures if upstream changes its archive format or Node requirements.
+
+## Licence
+
+The container packaging by Paul Gallon and upstream Familiar by Aidan Zealley
+are both distributed under the [MIT licence](LICENSE).

@@ -8,6 +8,8 @@ RUN --mount=type=bind,source=familiar.tgz,target=/tmp/familiar.tgz \
     tar -xzf /tmp/familiar.tgz --strip-components=1 && \
     npm install --omit=dev --ignore-scripts --no-audit --no-fund && \
     npm cache clean --force
+COPY LICENSE /usr/share/doc/familiar/LICENSE
+LABEL org.opencontainers.image.licenses="MIT"
 USER node
 EXPOSE 4317
 CMD ["node", "familiar.js", "serve"]
