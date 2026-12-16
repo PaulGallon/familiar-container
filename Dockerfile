@@ -1,0 +1,11 @@
+FROM node:24-bookworm-slim
+ENV FAMILIAR_HOST=0.0.0.0 FAMILIAR_PORT=4317 FAMILIAR_DATA_DIR=/data
+RUN mkdir /data && chown node:node /data
+WORKDIR /opt/familiar
+RUN --mount=type=bind,source=familiar.tgz,target=/tmp/familiar.tgz \
+    tar -xzf /tmp/familiar.tgz --strip-components=1 && \
+    npm install --omit=dev --ignore-scripts --no-audit --no-fund && \
+    npm cache clean --force
+USER node
+EXPOSE 4317
+CMD ["node", "familiar.js", "serve"]

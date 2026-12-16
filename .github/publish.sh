@@ -1,0 +1,62 @@
+#!/usr/bin/env bash
+set -euo pipefail
+image="ghcr.io/${GITHUB_REPOSITORY,,}"
+upstream=AidanZealley/familiar
+latest=$(gh api "repos/$upstream/releases/latest" --jq .id)
+# Include every release since this packaging repository was created.
+since=$(gh api "repos/$GITHUB_REPOSITORY" --jq .created_at)
+gh api --paginate "repos/$upstream/releases?per_page=100" |
+  jq -r --arg since "$since" --argjson latest "$latest" '
+    .[] | select(.draft == false and (.published_at >= $since or .id == $latest))
+    | (.assets | map(select(.name == "familiar.tgz")) | first) as $asset
+    | [.id, .tag_name, ($asset.browser_download_url // "-"),
+      ($asset.digest // "-")] | @tsv' > "$RUNNER_TEMP/releases"
+test -s "$RUNNER_TEMP/releases"
+
+publish() (
+  set -e
+  [[ $tag =~ ^v[0-9][a-zA-Z0-9_.-]{0,126}$ ]] || exit 1
+  marker="release-$id"
+  if [[ $id == "$latest" ]]; then
+    marker="stable-$id-$GITHUB_SHA"
+  fi
+  if [[ $id != "$latest" || $GITHUB_EVENT_NAME == schedule ]]; then
+    if docker manifest inspect "$image:$marker" >/dev/null 2>"$RUNNER_TEMP/inspect"; then
+      exit 0
+    fi
+    grep -Eiq 'no such manifest|manifest unknown|not found|name unknown' "$RUNNER_TEMP/inspect" ||
+      { cat "$RUNNER_TEMP/inspect"; exit 1; }
+  fi
+  [[ $digest =~ ^sha256:[0-9a-f]{64}$ ]] || exit 1
+  curl -fsSL --retry 3 "$url" -o familiar.tgz
+  echo "${digest#sha256:}  familiar.tgz" | sha256sum -c -
+  docker build --pull --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+    --label "org.opencontainers.image.version=$tag" \
+    --label "org.opencontainers.image.revision=$GITHUB_SHA" -t "$image:$tag" .
+  cid=$(docker run -d -p 127.0.0.1::4317 "$image:$tag")
+  trap 'docker logs "$cid"; docker rm -f "$cid"' EXIT
+  curl -fsS --retry 15 --retry-connrefused --retry-delay 1 --retry-all-errors \
+    "http://$(docker port "$cid" 4317)" -o /dev/null
+  docker push "$image:$tag"
+  if [[ $id == "$latest" ]]; then
+    docker tag "$image:$tag" "$image:latest"
+    docker push "$image:latest"
+  fi
+  # Write the completion marker last so interrupted publishes retry.
+  docker tag "$image:$tag" "$image:$marker"
+  docker push "$image:$marker"
+)
+
+failed=0
+while IFS=$'\t' read -r id tag url digest; do
+  echo "Checking $tag"
+  set +e
+  publish </dev/null
+  result=$?
+  set -e
+  if (( result )); then
+    echo "::error::Publication failed for release $id"
+    failed=1
+  fi
+done < "$RUNNER_TEMP/releases"
+exit "$failed"
