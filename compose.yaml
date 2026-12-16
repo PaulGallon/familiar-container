@@ -1,0 +1,11 @@
+services:
+  familiar:
+    image: ${FAMILIAR_IMAGE:-ghcr.io/paulgallon/familiar-docker:latest}
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:4317:4317"
+    volumes:
+      - data:/data
+
+volumes:
+  data:

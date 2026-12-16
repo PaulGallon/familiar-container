@@ -1,0 +1,18 @@
+image: ghcr.io/paulgallon/familiar-docker:latest
+imagePullSecrets: []
+storageClassName: ""
+dataSize: 5Gi
+resources:
+  requests: {cpu: 100m, memory: 256Mi}
+  limits: {cpu: "2", memory: 2Gi}
+
+docker:
+  # disabled, dind or external
+  mode: disabled
+  host: ""
+  tlsSecret: ""
+  image: docker:29-dind-rootless
+  dataSize: 20Gi
+  resources:
+    requests: {cpu: 250m, memory: 512Mi}
+    limits: {cpu: "4", memory: 4Gi}

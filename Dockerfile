@@ -1,4 +1,6 @@
+FROM docker:29-cli AS cli
 FROM node:24-bookworm-slim
+COPY --from=cli /usr/local/bin/docker /usr/local/bin/docker
 ENV FAMILIAR_HOST=0.0.0.0 FAMILIAR_PORT=4317 FAMILIAR_DATA_DIR=/data
 RUN mkdir /data && chown node:node /data
 WORKDIR /opt/familiar

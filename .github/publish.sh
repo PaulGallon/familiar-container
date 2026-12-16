@@ -33,6 +33,7 @@ publish() (
   docker build --pull --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
     --label "org.opencontainers.image.version=$tag" \
     --label "org.opencontainers.image.revision=$GITHUB_SHA" -t "$image:$tag" .
+  docker run --rm "$image:$tag" docker --version
   cid=$(docker run -d -p 127.0.0.1::4317 "$image:$tag")
   trap 'docker logs "$cid"; docker rm -f "$cid"' EXIT
   curl -fsS --retry 15 --retry-connrefused --retry-delay 1 --retry-all-errors \

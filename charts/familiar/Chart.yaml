@@ -1,0 +1,5 @@
+apiVersion: v2
+name: familiar
+description: Single-user Familiar with optional Docker Computers
+version: 0.1.0
+kubeVersion: ">=1.29.0-0"

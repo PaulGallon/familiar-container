@@ -1,0 +1,21 @@
+{{- $claims := dict "data" .Values.dataSize }}
+{{- if eq .Values.docker.mode "dind" }}
+{{- $_ := set $claims "engine" .Values.docker.dataSize }}
+{{- end }}
+{{- range $name, $size := $claims }}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ $.Release.Name }}-{{ $name }}
+  annotations:
+    helm.sh/resource-policy: keep
+spec:
+  accessModes: [ReadWriteOnce]
+  {{- with $.Values.storageClassName }}
+  storageClassName: {{ . | quote }}
+  {{- end }}
+  resources:
+    requests:
+      storage: {{ $size | quote }}
+{{- end }}

@@ -1,0 +1,108 @@
+{{- $docker := .Values.docker }}
+{{- $dind := eq $docker.mode "dind" }}
+{{- $external := eq $docker.mode "external" }}
+{{- if not (has $docker.mode (list "disabled" "dind" "external")) }}
+{{- fail "docker.mode must be disabled, dind or external" }}
+{{- end }}
+{{- if and $external (not (regexMatch "^tcp://[^/]+:[0-9]+$" $docker.host)) }}
+{{- fail "external mode requires docker.host in tcp://hostname:port format" }}
+{{- end }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Release.Name }}
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/instance: {{ .Release.Name }}
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/instance: {{ .Release.Name }}
+    spec:
+      automountServiceAccountToken: false
+      nodeSelector:
+        kubernetes.io/os: linux
+        kubernetes.io/arch: amd64
+      securityContext:
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- if $dind }}
+      initContainers:
+        - name: docker
+          restartPolicy: Always
+          image: {{ $docker.image | quote }}
+          securityContext:
+            privileged: true
+            runAsUser: 1000
+          env:
+            - name: DOCKER_TLS_CERTDIR
+              value: /certs
+          startupProbe:
+            exec:
+              command: ["docker", "-H", "unix:///run/user/1000/docker.sock", "info"]
+            periodSeconds: 5
+            timeoutSeconds: 5
+            failureThreshold: 36
+          resources:
+            {{- toYaml $docker.resources | nindent 12 }}
+          volumeMounts:
+            - {name: engine, mountPath: /home/rootless/.local/share/docker}
+            - {name: client, mountPath: /certs/client}
+      {{- end }}
+      containers:
+        - name: familiar
+          image: {{ .Values.image | quote }}
+          imagePullPolicy: Always
+          securityContext:
+            runAsUser: 1000
+            runAsNonRoot: true
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+            seccompProfile:
+              type: RuntimeDefault
+          {{- if or $dind $external }}
+          env:
+            - name: DOCKER_HOST
+              value: {{ ternary "tcp://localhost:2376" $docker.host $dind | quote }}
+            - name: DOCKER_TLS_VERIFY
+              value: "1"
+            - name: DOCKER_CERT_PATH
+              value: /certs/client
+          {{- end }}
+          ports:
+            - {name: http, containerPort: 4317}
+          readinessProbe:
+            httpGet: {path: /, port: http}
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          volumeMounts:
+            - {name: data, mountPath: /data}
+            {{- if or $dind $external }}
+            - {name: client, mountPath: /certs/client, readOnly: true}
+            {{- end }}
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: {{ .Release.Name }}-data
+        {{- if $dind }}
+        - name: engine
+          persistentVolumeClaim:
+            claimName: {{ .Release.Name }}-engine
+        - name: client
+          emptyDir:
+            medium: Memory
+        {{- else if $external }}
+        - name: client
+          secret:
+            secretName: {{ required "external mode requires docker.tlsSecret" $docker.tlsSecret | quote }}
+            defaultMode: 0440
+        {{- end }}

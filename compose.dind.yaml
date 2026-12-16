@@ -1,0 +1,30 @@
+services:
+  familiar:
+    depends_on:
+      docker:
+        condition: service_healthy
+    environment:
+      DOCKER_HOST: tcp://docker:2376
+      DOCKER_TLS_VERIFY: "1"
+      DOCKER_CERT_PATH: /certs/client
+    volumes:
+      - client:/certs/client:ro
+
+  docker:
+    image: docker:29-dind-rootless
+    privileged: true
+    restart: unless-stopped
+    environment:
+      DOCKER_TLS_CERTDIR: /certs
+    healthcheck:
+      test: ["CMD", "docker", "-H", "unix:///run/user/1000/docker.sock", "info"]
+      interval: 5s
+      timeout: 5s
+      retries: 24
+    volumes:
+      - engine:/home/rootless/.local/share/docker
+      - client:/certs/client
+
+volumes:
+  engine:
+  client:
